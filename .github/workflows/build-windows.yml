@@ -1,0 +1,61 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Keep line endings unchanged
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - name: Download the source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install build tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: base-devel git intltool po4a
+          pacboy: >-
+            cc:p cmake:p gcc-libs:p ninja:p omp:p libxslt:p python-jsonschema:p
+            curl:p drmingw:p exiv2:p gettext:p gmic:p graphicsmagick:p gtk3:p
+            icu:p imath:p iso-codes:p lcms2:p lensfun:p libavif:p libarchive:p
+            libgphoto2:p libheif:p libjpeg-turbo:p libjxl:p libpng:p libraw:p
+            librsvg:p libsecret:p libtiff:p libwebp:p libxml2:p lua54:p
+            opencv:p openexr:p openjpeg2:p osm-gps-map:p portmidi:p potrace:p
+            pugixml:p SDL2:p sqlite3:p webp-pixbuf-loader:p zlib:p
+
+      - name: Get version numbers
+        run: |
+          git config --global --add safe.directory "$(pwd)"
+          git fetch --tags --no-recurse-submodules https://github.com/darktable-org/darktable.git
+
+      - name: Update lens database
+        run: lensfun-update-data || true
+
+      - name: Fix words that Windows reserves
+        run: sed -i -E 's/\bfar\b/far_px/g; s/\bnear\b/near_px/g' src/iop/glow.c src/iop/bokeh.c
+
+      - name: Compile
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$(pwd)/danktable" -DBINARY_PACKAGE_BUILD=ON -DUSE_AI=ON
+          cmake --build build -- -k 0
+          cmake --install build
+
+      - name: Save the result
+        uses: actions/upload-artifact@v4
+        with:
+          name: danktable-windows
+          path: danktable/
+          if-no-files-found: error
