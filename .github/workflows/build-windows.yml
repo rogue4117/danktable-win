@@ -45,7 +45,7 @@ jobs:
         run: lensfun-update-data || true
 
       - name: Fix words that Windows reserves
-        run:  sed -i -E 's/\bfar\b/far_px/g; s/\bnear\b/near_px/g' src/iop/glow.c src/iop/bokeh.c src/develop/masks/depth.c
+        run:  sed -i -E 's/\bfar\b/far_px/g; s/\bnear\b/near_px/g' src/iop/glow.c src/iop/bokeh.c src/develop/masks/depth.c src/iop/filmdust.c
 
       - name: Compile
         run: |
